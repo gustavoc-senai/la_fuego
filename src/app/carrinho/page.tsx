@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 export default function CarrinhoPage() {
   const [itens, setItens] = useState<any[]>([]);
   const [pagamento, setPagamento] = useState('');
   const [precisaTroco, setPrecisaTroco] = useState('');
+  const router = useRouter();
 
   useEffect(() => {
     const salvo = JSON.parse(localStorage.getItem('carrinho') || '[]');
@@ -21,51 +23,74 @@ export default function CarrinhoPage() {
     localStorage.setItem('carrinho', JSON.stringify(novoCarrinho));
   };
 
-  const finalizarPedido = () => {
-  if (itens.length === 0) return alert("Seu carrinho está vazio!");
-  if (!pagamento) return alert("Selecione uma forma de pagamento.");
+  const finalizarPedido = async () => {
+    if (itens.length === 0) return alert("Seu carrinho está vazio!");
+    if (!pagamento) return alert("Selecione uma forma de pagamento.");
 
-  const usuario = JSON.parse(
-    localStorage.getItem("usuarioLogado") || "{}"
-  );
+    const usuario = JSON.parse(
+      localStorage.getItem("usuarioLogado") || "{}"
+    );
 
-  if (!usuario.nome && !usuario.email) {
-    return alert("Faça login para finalizar o pedido.");
-  }
+    // Validação de segurança: Exige e-mail ou nome para registrar o cliente no banco
+    if (!usuario.nome) {
+      return alert("Faça login para finalizar o pedido.");
+    }
 
-  const identificador = usuario.email || usuario.nome;
+    // Se no login vc não salvou o email, usamos um email padrão temporário baseado no nome 
+    // para preencher a restrição do banco de dados (NOT NULL)
+    const emailCliente = usuario.email || `${usuario.nome.toLowerCase().replace(/\s+/g, '')}@lafuego.com`;
 
-  const chavePedidos = `historicoPedidos_${identificador}`;
+    try {
+      // ENVIA PARA A NOSSA ROTA QUE SE CONECTA AO MYSQL
+      const response = await fetch('/api/pedidos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          cliente_nome: usuario.nome,
+          cliente_email: emailCliente,
+          total: total,
+          itens: itens // Envia a lista de produtos do carrinho
+        }),
+      });
 
-  const pedidosAntigos = JSON.parse(
-    localStorage.getItem(chavePedidos) || "[]"
-  );
+      const data = await response.json();
 
-  const novoPedido = {
-    id: Date.now(),
-    data: new Date().toLocaleString("pt-BR"),
-    pagamento,
-    status: "Em preparo",
-    total,
-    itens,
+      if (!response.ok) {
+        return alert(data.message || 'Erro ao processar o seu pedido.');
+      }
+
+      // Mantém o histórico no localStorage por capricho do histórico do cliente
+      const identificador = emailCliente || usuario.nome;
+      const chavePedidos = `historicoPedidos_${identificador}`;
+      const pedidosAntigos = JSON.parse(localStorage.getItem(chavePedidos) || "[]");
+      
+      const novoPedidoLocal = {
+        id: data.pedidoId || Date.now(),
+        data: new Date().toLocaleString("pt-BR"),
+        pagamento,
+        status: "Pendente",
+        total,
+        itens,
+      };
+      
+      pedidosAntigos.unshift(novoPedidoLocal);
+      localStorage.setItem(chavePedidos, JSON.stringify(pedidosAntigos));
+
+      alert(`Pedido enviado para a cozinha! Sucesso! Total: R$ ${total.toFixed(2).replace(".", ",")}`);
+
+      // Limpa o carrinho
+      localStorage.removeItem("carrinho");
+      setItens([]);
+      router.push('/'); // Redireciona para a home
+
+    } catch (error) {
+      console.error('Erro ao conectar com a API:', error);
+      alert('Erro de conexão ao enviar o pedido.');
+    }
   };
 
-  pedidosAntigos.unshift(novoPedido);
-
-  localStorage.setItem(
-    chavePedidos,
-    JSON.stringify(pedidosAntigos)
-  );
-
-  alert(
-    `Pedido enviado! Total: R$ ${total
-      .toFixed(2)
-      .replace(".", ",")}`
-  );
-
-  localStorage.removeItem("carrinho");
-  setItens([]);
-};
   return (
     <main className="max-w-6xl mx-auto px-6 py-12">
       <section className="text-center mb-12">
@@ -82,7 +107,7 @@ export default function CarrinhoPage() {
             </div>
           ) : (
             itens.map((item) => (
-              <div key={item.cartId} className="flex items-center gap-4 bg-gray-50 dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-gray-800">
+              <div key={item.cartId} className="flex items-center gap-4 bg-gray-50 dark:bg-zinc-900 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800">
                 <img src={item.img} alt={item.nome} className="w-20 h-20 object-cover rounded-xl" />
                 <div className="flex-grow">
                   <h4 className="font-bold text-lg">{item.nome}</h4>
@@ -94,7 +119,7 @@ export default function CarrinhoPage() {
           )}
         </div>
 
-        <aside className="bg-gray-50 dark:bg-zinc-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 h-fit">
+        <aside className="bg-gray-50 dark:bg-zinc-900 p-6 rounded-3xl border border-gray-100 dark:border-zinc-800 h-fit">
           <h3 className="text-xl font-bold mb-6">Pagamento</h3>
           
           <div className="space-y-3 mb-8">
@@ -105,6 +130,7 @@ export default function CarrinhoPage() {
               </label>
             ))}
           </div>
+
           <div className="mb-8 animate-in fade-in slide-in-from-top-2 duration-300">
             {pagamento === 'Cartão' && (
               <div className="space-y-3 p-4 bg-white dark:bg-black rounded-2xl border border-gray-100 dark:border-zinc-800">
@@ -120,7 +146,7 @@ export default function CarrinhoPage() {
               <div className="text-center p-6 bg-white dark:bg-black rounded-2xl border border-gray-100 dark:border-zinc-800">
                 <p className="text-[10px] uppercase font-bold text-accent mb-3">Escaneie o QR Code abaixo</p>
                 <div className="bg-gray-100 w-32 h-32 mx-auto rounded-lg flex items-center justify-center border-2 border-black">
-                    <span className="text-4xl">🏁</span> 
+                  <span className="text-4xl">🏁</span> 
                 </div>
                 <p className="text-[10px] mt-3 opacity-50">O pedido será liberado após a confirmação.</p>
               </div>

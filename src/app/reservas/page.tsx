@@ -3,82 +3,214 @@
 import { useState } from 'react';
 
 export default function ReservaPage() {
+
   const [enviado, setEnviado] = useState(false);
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [nomeCompleto, setNomeCompleto] = useState('');
+  const [email, setEmail] = useState('');
+  const [telefone, setTelefone] = useState('');
+  const [numeroPessoas, setNumeroPessoas] = useState(2);
+  const [dataReserva, setDataReserva] = useState('');
+  const [horarioReserva, setHorarioReserva] = useState('');
+  const [tipoMesa, setTipoMesa] = useState('padrão');
+  const [observacaoEspecial, setObservacaoEspecial] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+
     e.preventDefault();
-    setEnviado(true);
 
-    setTimeout(() => setEnviado(false), 5000);
+    setErro('');
+
+    const [hora, minuto] = horarioReserva.split(':').map(Number);
+
+    if (
+      hora < 11 ||
+      hora > 23 ||
+      (hora === 23 && minuto > 0)
+    ) {
+      setErro('Horário permitido apenas entre 11:00 e 23:00.');
+      return;
+    }
+
+    setCarregando(true);
+
+    try {
+
+      const response = await fetch('/api/reserva', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nomeCompleto,
+          email,
+          telefone,
+          numeroPessoas,
+          dataReserva,
+          horarioReserva,
+          tipoMesa,
+          observacaoEspecial,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setErro(data.error || 'Erro ao enviar reserva.');
+        return;
+      }
+
+      setEnviado(true);
+
+      // LIMPA CAMPOS
+      setNomeCompleto('');
+      setEmail('');
+      setTelefone('');
+      setNumeroPessoas(2);
+      setDataReserva('');
+      setHorarioReserva('');
+      setTipoMesa('padrão');
+      setObservacaoEspecial('');
+
+      setTimeout(() => {
+        setEnviado(false);
+      }, 5000);
+
+    } catch (error) {
+
+      console.log(error);
+
+      setErro('Erro de conexão com o servidor.');
+
+    } finally {
+
+      setCarregando(false);
+
+    }
   };
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-12">
+
       <section className="text-center mb-12">
-        <span className="text-accent uppercase tracking-widest text-xs font-bold italic">Reserve Agora</span>
-        <h2 className="text-4xl font-black mt-2">Faça sua Reserva de Mesa</h2>
+        <span className="text-accent uppercase tracking-widest text-xs font-bold italic">
+          Reserve Agora
+        </span>
+
+        <h2 className="text-4xl font-black mt-2">
+          Faça sua Reserva de Mesa
+        </h2>
+
         <p className="mt-4 opacity-70">
-          Garanta seu lugar no nosso restaurante. Preencha o formulário abaixo e entraremos em contato para confirmar sua reserva.
+          Garanta seu lugar no nosso restaurante.
         </p>
       </section>
 
       <section className="bg-gray-50 dark:bg-zinc-900 p-8 md:p-12 rounded-3xl shadow-xl border border-gray-100 dark:border-gray-800">
-        <h3 className="text-2xl font-bold mb-8">Detalhes da Reserva</h3>
-        
+
+        {erro && (
+          <div className="mb-6 bg-red-600 text-white p-4 rounded-2xl text-center font-bold text-sm">
+            {erro}
+          </div>
+        )}
+
         {enviado ? (
-          <div className="bg-green-600 text-white p-6 rounded-2xl text-center font-bold animate-bounce">
-            ✓ Reserva enviada com sucesso! Aguarde nosso contato.
+          <div className="bg-green-600 text-white p-6 rounded-2xl text-center font-bold">
+            Reserva enviada com sucesso!
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="flex flex-col gap-2">
-              <label htmlFor="nome" className="text-sm font-bold opacity-80">Nome Completo:</label>
-              <input type="text" id="nome" required className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors" />
-            </div>
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="email" className="text-sm font-bold opacity-80">E-mail:</label>
-              <input type="email" id="email" required className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors" />
-            </div>
+          <form
+            onSubmit={handleSubmit}
+            className="grid grid-cols-1 md:grid-cols-2 gap-6"
+          >
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="telefone" className="text-sm font-bold opacity-80">Telefone:</label>
-              <input type="tel" id="telefone" required className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors" />
-            </div>
+            <input
+              type="text"
+              placeholder="Nome Completo"
+              required
+              value={nomeCompleto}
+              onChange={(e) => setNomeCompleto(e.target.value)}
+              className="p-3 rounded-xl border"
+            />
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="pessoas" className="text-sm font-bold opacity-80">Número de Pessoas:</label>
-              <input type="number" id="pessoas" min="1" max="20" required className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors" />
-            </div>
+            <input
+              type="email"
+              placeholder="E-mail"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="p-3 rounded-xl border"
+            />
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="data" className="text-sm font-bold opacity-80">Data da Reserva:</label>
-              <input type="date" id="data" required className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors" />
-            </div>
+            <input
+              type="tel"
+              placeholder="Telefone"
+              required
+              value={telefone}
+              onChange={(e) => setTelefone(e.target.value)}
+              className="p-3 rounded-xl border"
+            />
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="hora" className="text-sm font-bold opacity-80">Hora:</label>
-              <input type="time" id="hora" required className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors" />
-            </div>
+            <input
+              type="number"
+              min="1"
+              max="20"
+              required
+              value={numeroPessoas}
+              onChange={(e) =>
+                setNumeroPessoas(Number(e.target.value))
+              }
+              className="p-3 rounded-xl border"
+            />
 
-            <div className="flex flex-col gap-2 md:col-span-2">
-              <label htmlFor="tipo_mesa" className="text-sm font-bold opacity-80">Tipo de Mesa:</label>
-              <select id="tipo_mesa" className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors">
-                <option value="padrao">Padrão</option>
-                <option value="vip">VIP</option>
-                <option value="janela">Janela</option>
-                <option value="terraço">Terraço</option>
-              </select>
-            </div>
+            <input
+              type="date"
+              required
+              value={dataReserva}
+              onChange={(e) => setDataReserva(e.target.value)}
+              className="p-3 rounded-xl border"
+            />
 
-            <div className="flex flex-col gap-2 md:col-span-2">
-              <label htmlFor="observacoes" className="text-sm font-bold opacity-80">Observações Especiais:</label>
-              <textarea id="observacoes" rows={4} className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-black outline-none focus:border-accent transition-colors"></textarea>
-            </div>
+            <input
+              type="time"
+              required
+              value={horarioReserva}
+              onChange={(e) => setHorarioReserva(e.target.value)}
+              className="p-3 rounded-xl border"
+            />
 
-            <button type="submit" className="md:col-span-2 bg-accent text-white py-4 rounded-2xl font-black text-lg hover:bg-red-700 active:scale-95 transition-all shadow-lg shadow-red-500/30">
-              Enviar Reserva
+            <select
+              value={tipoMesa}
+              onChange={(e) => setTipoMesa(e.target.value)}
+              className="p-3 rounded-xl border md:col-span-2"
+            >
+              <option value="padrão">Padrão</option>
+              <option value="vip">VIP</option>
+              <option value="janela">Janela</option>
+              <option value="terraço">Terraço</option>
+            </select>
+
+            <textarea
+              rows={4}
+              placeholder="Observações especiais"
+              value={observacaoEspecial}
+              onChange={(e) =>
+                setObservacaoEspecial(e.target.value)
+              }
+              className="p-3 rounded-xl border md:col-span-2"
+            />
+
+            <button
+              type="submit"
+              disabled={carregando}
+              className="md:col-span-2 bg-red-600 text-white py-4 rounded-2xl font-black"
+            >
+              {carregando ? 'Processando...' : 'Enviar Reserva'}
             </button>
+
           </form>
         )}
       </section>

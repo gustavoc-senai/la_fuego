@@ -14,38 +14,44 @@ export default function CadastroPage() {
   
   const router = useRouter();
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const { username, email, password, confirmPassword } = formData;
+    
     if (password !== confirmPassword) {
       return alert('As senhas não coincidem.');
     }
-    const usuariosCadastrados = JSON.parse(localStorage.getItem('usuarios') || '[]');
 
-    const usuarioExiste = usuariosCadastrados.some(
-      (u: any) => u.email === email || u.nome === username
-    );
+    try {
+      const response = await fetch('/api/cadastro', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nome: username,
+          email: email,
+          senha: password
+        }),
+      });
 
-    if (usuarioExiste) {
-      return alert('Este usuário ou e-mail já está cadastrado.');
+      const data = await response.json();
+
+      if (!response.ok) {
+        return alert(data.message || 'Ocorreu um erro ao fazer o cadastro.');
+      }
+
+      localStorage.setItem('usuarioLogado', JSON.stringify({ nome: username }));
+      window.dispatchEvent(new Event('authChange'));
+
+      alert('Conta criada com sucesso!');
+      router.push('/'); 
+      
+    } catch (error) {
+      console.error('Erro ao conectar com a API:', error);
+      alert('Erro ao conectar ao servidor. Verifique se o banco de dados está ligado.');
     }
-
-    const novoUsuario = { 
-      nome: username, 
-      email: email, 
-      senha: password 
-    };
-
-    usuariosCadastrados.push(novoUsuario);
-    localStorage.setItem('usuarios', JSON.stringify(usuariosCadastrados));
-
-    localStorage.setItem('usuarioLogado', JSON.stringify({ nome: username }));
-    
-    window.dispatchEvent(new Event('authChange'));
-
-    alert('Conta criada com sucesso!');
-    router.push('/'); 
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,7 +101,6 @@ export default function CadastroPage() {
               onChange={handleChange}
               placeholder="••••••••"
               className="p-4 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-black outline-none focus:border-accent transition-all text-sm"
-              
             />
           </div>
 

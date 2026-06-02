@@ -44,7 +44,6 @@ export default function Header() {
         <Link href="/contato" className="text-white hover:text-red-600 transition text-sm font-medium">Contato</Link>
         <Link href="/sobre" className="text-white hover:text-red-600 transition text-sm font-medium">Sobre</Link>
         <Link href="/carrinho" className="text-white hover:text-red-600 transition text-sm font-medium">Carrinho</Link>
-        <Link href="/admin" className="text-white hover:text-red-600 transition text-sm font-medium">ADMIN</Link>
         {user ? (
           <div className="flex items-center gap-4 ml-2 pl-4 border-l border-zinc-700">
             
